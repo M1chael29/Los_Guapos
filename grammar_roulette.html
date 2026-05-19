@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Grammar Roulette</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Special+Elite&family=Courier+Prime:wght@400;700&display=swap');
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+
+:root{
+  --gold:#c9a96e;
+  --gold2:#e8c88a;
+  --red:#cc2200;
+  --red2:#ff4422;
+  --green:#2a7a2a;
+  --green2:#44bb44;
+  --bg:#0a0704;
+  --bg2:#110d06;
+  --bg3:#1c1208;
+  --surface:#221508;
+  --border:#3a2510;
+  --text:#e8dcc8;
+  --muted:#7a6040;
+  --dim:#3a2510;
+}
+
+body{
+  background:var(--bg);
+  font-family:'Courier Prime',monospace;
+  color:var(--text);
+  min-height:100vh;
+  overflow-x:hidden;
+  cursor:crosshair;
+}
+
+/* ── SCANLINES OVERLAY ── */
+body::after{
+  content:'';
+  position:fixed;
+  inset:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.08) 2px,rgba(0,0,0,0.08) 4px);
+  pointer-events:none;
+  z-index:9999;
+}
+
+/* ── FLASH OVERLAY ── */
+#flash{
+  position:fixed;inset:0;
+  pointer-events:none;z-index:9998;
+  opacity:0;transition:opacity 0.05s;
+}
+#flash.red{background:rgba(180,20,0,0.45);}
+#flash.green{background:rgba(0,140,0,0.3);}
+
+/* ═══════════════════════════
+   INTRO SCREEN
+═══════════════════════════ */
+#intro{
+  position:fixed;inset:0;
+  background:var(--bg);
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  z-index:1000;
+  padding:2rem;
+}
+
+.intro-skull{
+  font-size:80px;
+  margin-bottom:1.5rem;
+  animation:pulse 2s ease-in-out infinite;
+  filter:drop-shadow(0 0 20px rgba(200,50,0,0.6));
+}
+@keyframes pulse{0%,100%{transform:scale(1);}50%{transform:scale(1.08);}}
+
+.intro-title{
+  font-family:'Special Elite',serif;
+  font-size:48px;
+  color:var(--gold);
+  letter-spacing:6px;
+  text-transform:uppercase;
+  text-align:center;
+  margin-bottom:8px;
+  text-shadow:0 0 30px rgba(201,169,110,0.5);
+}
+.intro-sub{
+  font-size:13px;
+  color:var(--muted);
+  letter-spacing:4px;
+  text-transform:uppercase;
+  text-align:center;
+  margin-bottom:3rem;
+}
+
+.intro-desc{
+  max-width:420px;
+  text-align:center;
+  font-size:15px;
+  color:var(--muted);
+  line-height:1.8;
+  margin-bottom:3rem;
+  border:0.5px solid var(--border);
+  padding:1.2rem 1.5rem;
+  border-radius:4px;
+  background:var(--bg2);
+}
+.intro-desc span{color:var(--gold);}
+
+.intro-rules{
+  display:flex;gap:2rem;margin-bottom:3rem;
+}
+.rule-item{
+  text-align:center;
+  font-size:12px;
+  color:var(--muted);
+  letter-spacing:1px;
+  text-transform:uppercase;
+}
+.rule-icon{font-size:24px;display:block;margin-bottom:6px;}
+.rule-val{font-size:20px;color:var(--gold);font-family:'Special Elite',serif;}
+
+.start-btn{
+  background:transparent;
+  border:1px solid var(--gold);
+  color:var(--gold);
+  font-family:'Special Elite',serif;
+  font-size:18px;
+  letter-spacing:6px;
+  text-transform:uppercase;
+  padding:16px 48px;
+  cursor:pointer;
+  transition:all 0.2s;
+  position:relative;
+  overflow:hidden;
+}
+.start-btn::before{
+  content:'';position:absolute;inset:0;
+  background:var(--gold);
+  transform:scaleX(0);transform-origin:left;
+  transition:transform 0.2s;z-index:-1;
+}
+.start-btn:hover{color:var(--bg);text-shadow:none;}
+.start-btn:hover::before{transform:scaleX(1);}
+
+.flicker{animation:flicker 4s infinite;}
+@keyframes flicker{0%,95%,100%{opacity:1;}96%{opacity:0.4;}97%{opacity:1;}98%{opacity:0.6;}99%{opacity:1;}}
+
+/* ═══════════════════════════
+   GAME SCREEN
+═══════════════════════════ */
+#game{
+  display:none;
+  max-width:700px;
+  margin:0 auto;
+  padding:2rem 1.5rem;
+  min-height:100vh;
+}
+
+/* ── TOP BAR ── */
+.top-bar{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:1.5rem;
+  border-bottom:0.5px solid var(--border);
+  padding-bottom:1rem;
+}
+.game-title-small{
+  font-family:'Special Elite',serif;
+  font-size:16px;color:var(--gold);
+  letter-spacing:3px;text-transform:uppercase;
+}
+.lives-display{display:flex;gap:8px;align-items:center;}
+.shell{
+  width:14px;height:28px;border-radius:3px 3px 2px 2px;
+  background:linear-gradient(to bottom,#d44,#922);
+  border:1px solid #f66;
+  box-shadow:0 0 6px rgba(200,40,0,0.5);
+  transition:all 0.3s;
+  position:relative;
+}
+.shell::after{
+  content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);
+  width:8px;height:6px;border-radius:2px 2px 0 0;
+  background:#brass;background:#c8a040;
+}
+.shell.spent{
+  background:linear-gradient(to bottom,#333,#222);
+  border-color:#444;box-shadow:none;
+}
+
+/* ── STATS ── */
+.stats-bar{
+  display:flex;gap:8px;margin-bottom:1.5rem;
+}
+.stat-pill{
+  background:var(--bg2);
+  border:0.5px solid var(--border);
+  border-radius:3px;
+  padding:6px 14px;
+  font-size:12px;
+  letter-spacing:2px;
+  text-transform:uppercase;
+  color:var(--muted);
+  flex:1;text-align:center;
+}
+.stat-pill .sv{
+  display:block;
+  font-family:'Special Elite',serif;
+  font-size:22px;color:var(--gold);
+  letter-spacing:0;
+}
+
+/* ── PROGRESS ── */
+.progress-wrap{
+  height:3px;background:var(--bg3);
+  margin-bottom:1.5rem;border-radius:2px;overflow:hidden;
+}
+.progress-fill{
+  height:100%;background:var(--gold);
+  border-radius:2px;transition:width 0.5s ease;
+  box-shadow:0 0 8px rgba(201,169,110,0.6);
+}
+
+/* ── DEALER ── */
+.dealer-wrap{
+  display:flex;gap:16px;align-items:flex-start;
+  background:var(--bg2);
+  border:0.5px solid var(--border);
+  border-left:3px solid var(--gold);
+  padding:1.2rem 1.4rem;
+  margin-bottom:1.4rem;
+  border-radius:0 4px 4px 0;
+  position:relative;
+}
+.dealer-face{
+  font-size:36px;flex-shrink:0;
+  animation:breathe 3s ease-in-out infinite;
+}
+@keyframes breathe{0%,100%{transform:translateY(0);}50%{transform:translateY(-3px);}}
+.dealer-label{
+  font-size:10px;color:var(--gold);
+  letter-spacing:3px;text-transform:uppercase;
+  margin-bottom:8px;
+}
+.dealer-text{
+  font-size:15px;color:var(--text);
+  line-height:1.7;font-style:italic;
+}
+
+/* ── SHOTGUN VISUAL ── */
+.shotgun-bar{
+  display:flex;align-items:center;justify-content:center;
+  gap:12px;margin-bottom:1.4rem;
+  padding:12px;
+  background:var(--bg2);border:0.5px solid var(--border);border-radius:4px;
+}
+.shotgun-svg{transition:transform 0.1s;}
+.shotgun-svg.fire{animation:recoil 0.3s ease;}
+@keyframes recoil{0%{transform:translateX(0);}30%{transform:translateX(-12px);}100%{transform:translateX(0);}}
+.chamber-slots{display:flex;gap:6px;}
+.chamber{
+  width:12px;height:20px;border-radius:2px;
+  border:1px solid var(--border);
+  background:var(--bg3);
+  transition:all 0.3s;
+}
+.chamber.live{background:#b03020;border-color:#d04030;box-shadow:0 0 6px rgba(180,40,20,0.5);}
+.chamber.blank{background:#2a3a2a;border-color:#3a5a3a;}
+.chamber.used{background:#1a1008;border-color:#2a1808;}
+.round-badge{
+  font-family:'Special Elite',serif;
+  font-size:13px;color:var(--muted);
+  letter-spacing:2px;
+}
+
+/* ── QUESTION ── */
+.question-card{
+  background:var(--bg);
+  border:1px solid rgba(201,169,110,0.3);
+  border-radius:4px;
+  padding:1.5rem 1.6rem;
+  margin-bottom:1.2rem;
+  position:relative;
+}
+.question-card::before{
+  content:'QUESTION';
+  position:absolute;top:-9px;left:16px;
+  font-size:9px;letter-spacing:3px;
+  color:var(--gold);background:var(--bg);
+  padding:0 8px;
+}
+.q-text{font-size:19px;color:var(--text);line-height:1.75;}
+.blank{
+  display:inline-block;
+  border-bottom:2px solid var(--gold);
+  min-width:110px;text-align:center;
+  color:var(--gold);font-weight:700;
+  padding:0 4px;
+  animation:blink-border 1.5s infinite;
+}
+@keyframes blink-border{0%,100%{border-color:var(--gold);}50%{border-color:rgba(201,169,110,0.3);}}
+
+/* ── OPTIONS ── */
+.options-grid{
+  display:grid;grid-template-columns:1fr 1fr;
+  gap:10px;margin-bottom:1.2rem;
+}
+.opt{
+  background:var(--bg2);
+  border:0.5px solid var(--border);
+  border-radius:4px;
+  padding:14px 16px;
+  color:var(--text);
+  font-size:15px;
+  cursor:pointer;
+  font-family:'Courier Prime',monospace;
+  text-align:left;
+  transition:border-color 0.15s,background 0.15s,transform 0.1s;
+  position:relative;
+  overflow:hidden;
+}
+.opt::before{
+  content:'';position:absolute;left:0;top:0;bottom:0;
+  width:3px;background:var(--gold);
+  transform:scaleY(0);transition:transform 0.15s;
+}
+.opt:hover:not(:disabled){
+  border-color:var(--gold);
+  background:var(--surface);
+  transform:translateX(3px);
+}
+.opt:hover:not(:disabled)::before{transform:scaleY(1);}
+.opt:disabled{cursor:not-allowed;}
+.opt.correct{
+  border-color:var(--green2);background:#0a1f0a;color:var(--green2);
+  animation:correct-pulse 0.4s ease;
+}
+.opt.correct::before{background:var(--green2);transform:scaleY(1);}
+.opt.wrong{
+  border-color:var(--red2);background:#1f0a0a;color:var(--red2);
+  animation:shake 0.4s ease;
+}
+.opt.wrong::before{background:var(--red2);transform:scaleY(1);}
+@keyframes correct-pulse{0%{transform:scale(1);}50%{transform:scale(1.02);}100%{transform:scale(1);}}
+@keyframes shake{0%,100%{transform:translateX(0);}25%{transform:translateX(-6px);}75%{transform:translateX(6px);}}
+
+/* ── FEEDBACK ── */
+.feedback{
+  border-radius:4px;padding:14px 16px;
+  font-size:14px;line-height:1.65;
+  margin-bottom:1.2rem;display:none;
+  border-left:3px solid;
+}
+.feedback.show{display:block;}
+.feedback.correct{background:#0a1a0a;border-color:var(--green2);color:var(--green2);}
+.feedback.wrong{background:#1a0a0a;border-color:var(--red2);color:var(--red2);}
+
+/* ── NEXT BTN ── */
+.next-btn{
+  width:100%;background:transparent;
+  border:1px solid var(--gold);
+  color:var(--gold);
+  font-family:'Special Elite',serif;
+  font-size:16px;letter-spacing:4px;
+  text-transform:uppercase;
+  padding:14px;cursor:pointer;
+  transition:all 0.2s;display:none;
+  border-radius:3px;
+  position:relative;overflow:hidden;
+}
+.next-btn::before{
+  content:'';position:absolute;inset:0;
+  background:var(--gold);
+  transform:scaleX(0);transform-origin:left;
+  transition:transform 0.2s;z-index:-1;
+}
+.next-btn:hover{color:var(--bg);}
+.next-btn:hover::before{transform:scaleX(1);}
+.next-btn.show{display:block;}
+
+/* ═══════════════════════════
+   END SCREEN
+═══════════════════════════ */
+#end-screen{
+  display:none;text-align:center;
+  padding:3rem 1rem;
+}
+#end-screen.show{display:block;}
+.end-icon{font-size:72px;margin-bottom:1.5rem;display:block;}
+.end-title{
+  font-family:'Special Elite',serif;
+  font-size:36px;color:var(--gold);
+  letter-spacing:4px;text-transform:uppercase;
+  margin-bottom:1rem;
+  text-shadow:0 0 20px rgba(201,169,110,0.4);
+}
+.end-msg{font-size:16px;color:var(--muted);margin-bottom:2rem;font-style:italic;line-height:1.7;}
+.end-score{
+  font-family:'Special Elite',serif;
+  font-size:48px;color:var(--gold);
+  margin-bottom:0.5rem;
+  text-shadow:0 0 30px rgba(201,169,110,0.5);
+}
+.end-score-label{font-size:11px;color:var(--muted);letter-spacing:3px;text-transform:uppercase;margin-bottom:2.5rem;}
+.restart-btn{
+  background:transparent;border:1px solid var(--gold);
+  color:var(--gold);font-family:'Special Elite',serif;
+  font-size:16px;letter-spacing:4px;text-transform:uppercase;
+  padding:14px 48px;cursor:pointer;
+  transition:all 0.2s;border-radius:3px;
+  position:relative;overflow:hidden;
+}
+.restart-btn::before{
+  content:'';position:absolute;inset:0;background:var(--gold);
+  transform:scaleX(0);transform-origin:left;transition:transform 0.2s;z-index:-1;
+}
+.restart-btn:hover{color:var(--bg);}
+.restart-btn:hover::before{transform:scaleX(1);}
+
+/* ── DIVIDER ── */
+.ornament{text-align:center;color:var(--dim);letter-spacing:8px;margin:1.5rem 0;font-size:14px;}
+.footer{text-align:center;font-size:11px;color:var(--dim);letter-spacing:2px;padding-bottom:2rem;}
+</style>
+</head>
+<body>
+
+<div id="flash"></div>
+
+<!-- ═══ INTRO ═══ -->
+<div id="intro">
+  <div class="intro-skull flicker">💀</div>
+  <h1 class="intro-title flicker">Grammar<br>Roulette</h1>
+  <p class="intro-sub">Comparatives &amp; Superlatives</p>
+
+  <div class="intro-desc">
+    The dealer places the grammar on the table.<br>
+    You choose <span>wisely</span> — or you lose a life.<br>
+    Three wrong answers and the game is <span>over</span>.
+  </div>
+
+  <div class="intro-rules">
+    <div class="rule-item">
+      <span class="rule-icon">🔴</span>
+      <span class="rule-val">3</span>
+      lives
+    </div>
+    <div class="rule-item">
+      <span class="rule-icon">📋</span>
+      <span class="rule-val">12</span>
+      rounds
+    </div>
+    <div class="rule-item">
+      <span class="rule-icon">⚡</span>
+      <span class="rule-val">+2</span>
+      streak bonus
+    </div>
+  </div>
+
+  <button class="start-btn" onclick="startGame()">Pull the Trigger</button>
+</div>
+
+<!-- ═══ GAME ═══ -->
+<div id="game">
+
+  <div class="top-bar">
+    <div class="game-title-small flicker">Grammar Roulette</div>
+    <div class="lives-display" id="lives-display"></div>
+  </div>
+
+  <div class="stats-bar">
+    <div class="stat-pill">Score<span class="sv" id="score">0</span></div>
+    <div class="stat-pill">Streak<span class="sv" id="streak">0🔥</span></div>
+    <div class="stat-pill">Round<span class="sv" id="round-num">1/12</span></div>
+  </div>
+
+  <div class="progress-wrap">
+    <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+  </div>
+
+  <!-- SHOTGUN VISUAL -->
+  <div class="shotgun-bar">
+    <svg class="shotgun-svg" id="shotgun-svg" width="120" height="32" viewBox="0 0 120 32">
+      <!-- barrel -->
+      <rect x="0" y="12" width="85" height="8" rx="2" fill="#3a2a18" stroke="#6a4a28" stroke-width="0.5"/>
+      <!-- barrel end -->
+      <rect x="0" y="10" width="10" height="12" rx="1" fill="#2a1a0a" stroke="#5a3a18" stroke-width="0.5"/>
+      <!-- body -->
+      <rect x="85" y="8" width="30" height="16" rx="3" fill="#4a3020" stroke="#7a5030" stroke-width="0.5"/>
+      <!-- grip -->
+      <path d="M108 24 Q115 24 118 30 L105 32 Q103 28 105 24Z" fill="#3a2010" stroke="#5a3010" stroke-width="0.5"/>
+      <!-- trigger guard -->
+      <path d="M95 22 Q100 28 105 22" fill="none" stroke="#8a6030" stroke-width="1.5"/>
+      <!-- highlight -->
+      <rect x="2" y="13" width="70" height="2" rx="1" fill="#5a4030" opacity="0.5"/>
+    </svg>
+    <div class="chamber-slots" id="chambers"></div>
+    <div class="round-badge" id="round-badge">ROUND 1</div>
+  </div>
+
+  <!-- DEALER -->
+  <div class="dealer-wrap">
+    <div class="dealer-face" id="dealer-face">🎩</div>
+    <div>
+      <div class="dealer-label">The Dealer</div>
+      <div class="dealer-text" id="dealer-text">Welcome to the table. The rules are simple. Choose the correct form or lose a life. I'd advise you to think carefully...</div>
+    </div>
+  </div>
+
+  <!-- QUESTION -->
+  <div id="question-area">
+    <div class="question-card">
+      <div class="q-text" id="question-text"></div>
+    </div>
+
+    <div class="options-grid" id="options"></div>
+    <div class="feedback" id="feedback"></div>
+    <button class="next-btn" id="next-btn" onclick="nextQuestion()">Next Round →</button>
+  </div>
+
+  <!-- END -->
+  <div id="end-screen">
+    <span class="end-icon" id="end-icon">💀</span>
+    <h2 class="end-title" id="end-title">Game Over</h2>
+    <p class="end-msg" id="end-msg">You ran out of lives.</p>
+    <div class="end-score" id="end-score">0</div>
+    <div class="end-score-label">Final Score</div>
+    <button class="restart-btn" onclick="restartGame()">Play Again</button>
+  </div>
+
+  <div class="ornament">— · —</div>
+  <div class="footer">GRAMMAR ROULETTE &nbsp;·&nbsp; COMPARATIVES &amp; SUPERLATIVES &nbsp;·&nbsp; 2025</div>
+</div>
+
+<script>
+const questions=[
+  {q:"The shotgun is ___ than the pistol.",answer:"louder",options:["more loud","louder","loudest","most loud"],explanation:"'Louder' is the comparative of 'loud'. Short adjectives add -er.",dealer:"Two weapons. One is clearly noisier than the other. Which form is correct?",face:"🎩"},
+  {q:"This is ___ round of the night.",answer:"the most dangerous",options:["more dangerous","dangerouser","the most dangerous","the dangerousest"],explanation:"'Most dangerous' is the superlative. Long adjectives use most + adjective.",dealer:"Nothing tonight surpasses this level of risk. What's the superlative?",face:"😐"},
+  {q:"The blank shell is ___ than the live one.",answer:"safer",options:["more safe","safer","safest","most safe"],explanation:"'Safer' is the comparative of 'safe'. Short adjectives use -er.",dealer:"Not all shells are equal. One is clearly less deadly than the other.",face:"🎩"},
+  {q:"He is ___ player at the table.",answer:"the best",options:["better","the better","the best","most good"],explanation:"'Best' is the superlative of 'good'. Irregular: good → better → the best.",dealer:"Only one player deserves the title. 'Good' is irregular — remember that.",face:"😏"},
+  {q:"This game is ___ than poker.",answer:"more intense",options:["intenser","most intense","more intense","more intensely"],explanation:"'More intense' — adjectives with 2+ syllables use 'more' for comparatives.",dealer:"Poker is a children's game compared to this. Use the correct comparative.",face:"😐"},
+  {q:"Your hands are ___ than mine.",answer:"steadier",options:["more steady","steadiest","most steady","steadier"],explanation:"'Steadier' — adjectives ending in -y change to -ier for comparatives.",dealer:"Look at your hands. Are they shaking? Adjectives ending in Y follow a special rule.",face:"🎩"},
+  {q:"That was ___ shot I have ever seen.",answer:"the worst",options:["the most bad","the baddest","worse","the worst"],explanation:"'Worst' is the superlative of 'bad'. Irregular: bad → worse → the worst.",dealer:"'Bad' is one of the irregular adjectives. Think carefully before you answer.",face:"😑"},
+  {q:"The night is getting ___.",answer:"darker",options:["more dark","darker","darkest","most darker"],explanation:"'Darker' — short adjectives use -er for comparatives.",dealer:"The darkness increases with every passing minute. How do we compare it?",face:"😐"},
+  {q:"She reacted ___ than anyone expected.",answer:"faster",options:["more fast","fastest","faster","most fast"],explanation:"'Faster' is the comparative of 'fast'. Short adjectives use -er.",dealer:"Speed. Comparative. Simple enough — if you know the rule.",face:"🎩"},
+  {q:"This is ___ choice you will ever make.",answer:"the most important",options:["importanter","more important","the most important","the importantest"],explanation:"'Most important' — long adjectives use 'most' for superlatives.",dealer:"Long adjectives don't take -est. They take something else. What is it?",face:"😏"},
+  {q:"My gun is ___ than yours.",answer:"heavier",options:["more heavy","heaviest","heavier","most heavy"],explanation:"'Heavier' — adjectives ending in -y drop the y and add -ier.",dealer:"Feel the weight difference. Y-ending adjectives have their own rule.",face:"😐"},
+  {q:"That was ___ night of my life.",answer:"the longest",options:["longer","the most long","the longer","the longest"],explanation:"'Longest' is the superlative of 'long'. Short adjectives add -est.",dealer:"Some nights never end. This is the final question. Don't waste it.",face:"😑"},
+];
+
+let current=0,score=0,streak=0,lives=3,shuffled=[];
+
+// ── AUDIO ──
+const AC=new (window.AudioContext||window.webkitAudioContext)();
+function playTone(freq,type,dur,vol=0.3){
+  const o=AC.createOscillator(),g=AC.createGain();
+  o.connect(g);g.connect(AC.destination);
+  o.type=type;o.frequency.value=freq;
+  g.gain.setValueAtTime(vol,AC.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+dur);
+  o.start();o.stop(AC.currentTime+dur);
+}
+function playCorrect(){playTone(523,'sine',0.1,0.2);setTimeout(()=>playTone(659,'sine',0.15,0.2),100);}
+function playWrong(){
+  const o=AC.createOscillator(),g=AC.createGain();
+  o.connect(g);g.connect(AC.destination);
+  o.type='sawtooth';o.frequency.value=180;
+  g.gain.setValueAtTime(0.3,AC.currentTime);
+  o.frequency.exponentialRampToValueAtTime(60,AC.currentTime+0.4);
+  g.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+0.4);
+  o.start();o.stop(AC.currentTime+0.4);
+}
+function playShot(){
+  const b=AC.createOscillator(),g=AC.createGain(),n=AC.createOscillator();
+  b.connect(g);n.connect(g);g.connect(AC.destination);
+  b.type='square';b.frequency.value=80;
+  n.type='sawtooth';n.frequency.value=200;
+  g.gain.setValueAtTime(0.4,AC.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+0.3);
+  b.start();b.stop(AC.currentTime+0.3);
+  n.start();n.stop(AC.currentTime+0.3);
+}
+
+// ── FLASH ──
+function flash(type){
+  const el=document.getElementById('flash');
+  el.className=type;el.style.opacity='1';
+  setTimeout(()=>{el.style.opacity='0';},120);
+}
+
+// ── CHAMBERS ──
+function renderChambers(){
+  const el=document.getElementById('chambers');
+  el.innerHTML='';
+  for(let i=0;i<12;i++){
+    const d=document.createElement('div');
+    if(i<current){d.className='chamber used';}
+    else if(i===current){d.className='chamber live';}
+    else{d.className='chamber blank';}
+    el.appendChild(d);
+  }
+}
+
+// ── LIVES ──
+function renderLives(){
+  const el=document.getElementById('lives-display');
+  el.innerHTML='';
+  for(let i=0;i<3;i++){
+    const s=document.createElement('div');
+    s.className='shell'+(i>=lives?' spent':'');
+    el.appendChild(s);
+  }
+}
+
+function updateStats(){
+  document.getElementById('score').textContent=score;
+  document.getElementById('streak').textContent=streak>0?streak+'🔥':streak;
+  document.getElementById('round-num').textContent=(current+1)+'/'+shuffled.length;
+  document.getElementById('round-badge').textContent='ROUND '+(current+1);
+  const pct=Math.round((current/shuffled.length)*100);
+  document.getElementById('progress-fill').style.width=pct+'%';
+}
+
+function shuffle(arr){return[...arr].sort(()=>Math.random()-0.5);}
+
+function startGame(){
+  document.getElementById('intro').style.display='none';
+  document.getElementById('game').style.display='block';
+  restartGame();
+}
+
+function restartGame(){
+  current=0;score=0;streak=0;lives=3;
+  shuffled=shuffle(questions);
+  document.getElementById('end-screen').className='';
+  document.getElementById('question-area').style.display='block';
+  renderLives();updateStats();renderChambers();loadQuestion();
+}
+
+function loadQuestion(){
+  const q=shuffled[current];
+  updateStats();renderChambers();
+  document.getElementById('dealer-text').textContent=q.dealer;
+  document.getElementById('dealer-face').textContent=q.face||'🎩';
+  document.getElementById('question-text').innerHTML=
+    q.q.replace('___','<span class="blank">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>');
+  const opts=document.getElementById('options');
+  opts.innerHTML='';
+  shuffle(q.options).forEach(o=>{
+    const btn=document.createElement('button');
+    btn.className='opt';btn.textContent=o;
+    btn.addEventListener('click',()=>selectAnswer(o,q.answer,q.explanation));
+    opts.appendChild(btn);
+  });
+  document.getElementById('feedback').className='feedback';
+  document.getElementById('feedback').textContent='';
+  document.getElementById('next-btn').className='next-btn';
+}
+
+function selectAnswer(chosen,correct,explanation){
+  // fire shotgun anim
+  const sg=document.getElementById('shotgun-svg');
+  sg.classList.add('fire');setTimeout(()=>sg.classList.remove('fire'),300);
+  playShot();
+
+  document.querySelectorAll('.opt').forEach(b=>{
+    b.disabled=true;
+    if(b.textContent===correct)b.className='opt correct';
+    else if(b.textContent===chosen&&chosen!==correct)b.className='opt wrong';
+  });
+
+  const fb=document.getElementById('feedback');
+  if(chosen===correct){
+    streak++;score+=(10+streak*2);
+    fb.className='feedback correct show';
+    fb.textContent='✓ Correct! '+explanation;
+    document.getElementById('dealer-text').textContent='...Well played. You know your grammar.';
+    document.getElementById('dealer-face').textContent='😏';
+    flash('green');setTimeout(playCorrect,150);
+  } else {
+    lives--;streak=0;
+    fb.className='feedback wrong show';
+    fb.textContent='✗ Wrong. "'+correct+'" was the answer. '+explanation;
+    document.getElementById('dealer-text').textContent='Tsk. That mistake just cost you a life.';
+    document.getElementById('dealer-face').textContent='😑';
+    flash('red');setTimeout(playWrong,150);
+  }
+
+  renderLives();updateStats();
+
+  if(lives<=0){setTimeout(showGameOver,1500);return;}
+  document.getElementById('next-btn').className='next-btn show';
+}
+
+function nextQuestion(){
+  current++;
+  if(current>=shuffled.length){showVictory();return;}
+  loadQuestion();
+}
+
+function showGameOver(){
+  document.getElementById('question-area').style.display='none';
+  document.getElementById('end-screen').className='show';
+  document.getElementById('end-icon').textContent='💀';
+  document.getElementById('end-title').textContent='Game Over';
+  document.getElementById('end-msg').textContent='You ran out of lives. The dealer wins this round.';
+  document.getElementById('end-score').textContent=score;
+  document.getElementById('progress-fill').style.width='100%';
+  flash('red');
+}
+
+function showVictory(){
+  document.getElementById('question-area').style.display='none';
+  document.getElementById('end-screen').className='show';
+  document.getElementById('end-icon').textContent='🏆';
+  document.getElementById('end-title').textContent='You Survived';
+  document.getElementById('end-msg').textContent='All rounds completed. Your grammar is truly deadly.';
+  document.getElementById('end-score').textContent=score;
+  document.getElementById('progress-fill').style.width='100%';
+  flash('green');
+}
+</script>
+</body>
+</html>
